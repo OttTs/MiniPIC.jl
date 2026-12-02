@@ -23,44 +23,52 @@ Pkg.add(url="https://github.com/OttTs/MiniPIC.jl")
 
 ## Quick Start
 
+Linear Landau damping of a Maxwellian plasma with a small density perturbation:
+
 ```julia
 using MiniPIC
+using Roots: find_zero    # needs the Roots.jl package
 
-# Initialize particles
-Nₚ = 10000
-L = 2π
-x = rand(Nₚ) * L      # Uniform positions
-v = randn(Nₚ)         # Maxwellian velocities
+α = 0.05        # amplitude of the density perturbation
+k = 0.5         # wave number of the perturbation
+L = 2π / k      # domain length
+Nₚ = 100_000    # number of simulation particles
 
-# Set up simulation parameters
+# Positions follow the density 1 + α cos(kx), velocities are Maxwellian.
+F(x) = (x + α / k * sin(k * x)) / L
+x = [find_zero(x -> F(x) - y, L * y) for y in ((1:Nₚ) .- 0.5) ./ Nₚ]
+v = randn(Nₚ)
+
 p = Parameters(
-    mesh_length = L,
-    num_cells = 64,
-    time_step = 0.1,
-    num_steps = 200,
-    charge = -1.0,
-    mass = 1.0,
-    weighting = L / Nₚ,
-    permittivity = 1.0
+    mesh_length=L,
+    num_cells=1000,
+    time_step=2π / 100,
+    num_steps=500,
+    charge=-1,
+    mass=1,
+    weighting=L / Nₚ,
+    permittivity=1,
+    do_MC_PIC=false,    # use the EC-PIC scheme
 )
 
-# Run simulation
-simulate!(x, v; parameters=p, file_name="simulation")
+simulate!(x, v; parameters=p, file_name="linear_damping")
 ```
+
+More examples can be found in the [`examples`](examples) folder.
 
 ## Output
 
 The simulation produces two output files:
-- `simulation.csv` — Time series of kinetic and potential energy
-- `simulation.jld2` — Particle data and parameters (HDF5-compatible)
+- `linear_damping.csv` — Time series of kinetic and potential energy
+- `linear_damping.jld2` — Particle data and parameters (HDF5-compatible)
 
 Read results with:
 ```julia
 using CSV, DataFrames
-df = CSV.read("simulation.csv", DataFrame)
+df = CSV.read("linear_damping.csv", DataFrame)
 
 # Read particle data at specific simulation step
-x_final, v_final = read_particles("simulation", 200)
+x_final, v_final = read_particles("linear_damping", 500)
 ```
 
 ## Documentation

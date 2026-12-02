@@ -24,36 +24,38 @@ Pkg.add(url="https://github.com/OttTs/MiniPIC.jl")
 
 ## Quick Start
 
+Linear Landau damping of a Maxwellian plasma with a small density perturbation:
+
 ```julia
 using MiniPIC
+using Roots: find_zero    # needs the Roots.jl package
 
-# Set up a simple Landau damping simulation
-Nₚ = 10000        # Number of particles
-L = 2π            # Domain length
+α = 0.05        # amplitude of the density perturbation
+k = 0.5         # wave number of the perturbation
+L = 2π / k      # domain length
+Nₚ = 100_000    # number of simulation particles
 
-# Initialize particles: uniform positions with sinusoidal perturbation
-x = rand(Nₚ) * L
-v = randn(Nₚ)     # Maxwellian velocity distribution
+# Positions follow the density 1 + α cos(kx), velocities are Maxwellian.
+F(x) = (x + α / k * sin(k * x)) / L
+x = [find_zero(x -> F(x) - y, L * y) for y in ((1:Nₚ) .- 0.5) ./ Nₚ]
+v = randn(Nₚ)
 
-# Define simulation parameters
 p = Parameters(
-    mesh_length = L,
-    num_cells = 64,
-    time_step = 0.1,
-    num_steps = 200,
-    charge = -1.0,
-    mass = 1.0,
-    weighting = L / Nₚ,
-    permittivity = 1.0
+    mesh_length=L,
+    num_cells=1000,
+    time_step=2π / 100,
+    num_steps=500,
+    charge=-1,
+    mass=1,
+    weighting=L / Nₚ,
+    permittivity=1,
+    do_MC_PIC=false,    # use the EC-PIC scheme
 )
 
-# Run simulation
-simulate!(x, v; parameters=p, file_name="landau_damping")
-
-# Read results
-using CSV, DataFrames
-df = CSV.read("landau_damping.csv", DataFrame)
+simulate!(x, v; parameters=p, file_name="linear_damping")
 ```
+
+More examples can be found in the [`examples`](https://github.com/OttTs/MiniPIC.jl/tree/main/examples) folder.
 
 ## Contents
 
